@@ -611,3 +611,47 @@ def test_version_without_configuration():
     assert result.returncode == 0
     assert result.stdout.strip() == f"afxx {version('afxx')}"
     assert result.stderr == ''
+
+
+@pytest.mark.parametrize('message', [
+    '错误：CANNLab API 请求失败：HTTP 401',
+    '错误：刷新 OAuth token失败：HTTP 400',
+])
+def test_npussh_oauth_failures_surface_auth_required(monkeypatch, message):
+    monkeypatch.setattr(shutil, 'which', lambda name: '/bin/' + name)
+    def run(argv, **kw):
+        if argv == ['npussh', 'list']:
+            return subprocess.CompletedProcess(argv, 1, '', message)
+        return subprocess.CompletedProcess(argv, 0, 'v20.1.0', '')
+    monkeypatch.setattr(workflow_common, 'run', run)
+    with pytest.raises(workflow_common.WorkflowError) as error:
+        workflow_jobs.local_preflight('check')
+    assert error.value.code == 'AUTH_REQUIRED'
+
+
+def test_npussh_auth_failure_auto_logs_in_when_interactive(monkeypatch):
+    monkeypatch.setattr(shutil, 'which', lambda name: '/bin/' + name)
+    monkeypatch.setattr(workflow_jobs, '_interactive', lambda: True)
+    calls = []
+    def run(argv, **kw):
+        calls.append(argv)
+        if argv == ['npussh', 'list']:
+            if ['npussh', 'login'] not in calls:
+                return subprocess.CompletedProcess(argv, 1, '', '错误：CANNLab API 请求失败：HTTP 401')
+            return subprocess.CompletedProcess(argv, 0, '', '')
+        if argv == ['npussh', 'login']:
+            return subprocess.CompletedProcess(argv, 0, '登录成功', '')
+        return subprocess.CompletedProcess(argv, 0, 'v20.1.0', '')
+    monkeypatch.setattr(workflow_common, 'run', run)
+    workflow_jobs.local_preflight('check')
+    assert calls.count(['npussh', 'login']) == 1
+    assert calls.count(['npussh', 'list']) == 2
+
+
+def test_remote_auth_failure_is_typed(monkeypatch):
+    def run(*args, **kw):
+        return subprocess.CompletedProcess(args[0], 1, '', '错误：CANNLab API 请求失败：HTTP 401')
+    monkeypatch.setattr(workflow_common, 'run', run)
+    with pytest.raises(workflow_common.WorkflowError) as error:
+        workflow_jobs.remote({'connection': {'environment': 'test'}}, ['echo', 'x'])
+    assert error.value.code == 'AUTH_REQUIRED'

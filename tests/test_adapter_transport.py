@@ -54,3 +54,13 @@ def test_transport_failure_closes_payload(monkeypatch):
     assert error.value.code == 'REMOTE_UNAVAILABLE'
     assert str(error.value) == 'query before retry'
     assert handles[0].closed
+
+
+def test_adapter_auth_failure_is_typed(monkeypatch):
+    def capture(argv, **kwargs):
+        raise subprocess.CalledProcessError(1, argv, '', '错误：CANNLab API 请求失败：HTTP 401')
+    monkeypatch.setattr(common, 'capture', capture)
+    c = {'connection': {'environment': 'test'}, 'runtime': {'venv_dir': '/venv'}}
+    with pytest.raises(common.WorkflowError) as error:
+        jobs.adapter_call(c, ('__init__.py',), '', [], 30, 'unavailable')
+    assert error.value.code == 'AUTH_REQUIRED'
