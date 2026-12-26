@@ -64,3 +64,29 @@ def test_adapter_auth_failure_is_typed(monkeypatch):
     with pytest.raises(common.WorkflowError) as error:
         jobs.adapter_call(c, ('__init__.py',), '', [], 30, 'unavailable')
     assert error.value.code == 'AUTH_REQUIRED'
+
+
+def test_remote_retries_transient_ssh_failure(monkeypatch):
+    calls = []
+    def run(*args, **kw):
+        calls.append(args)
+        if len(calls) < 3:
+            return subprocess.CompletedProcess(args[0], 1, '', 'ssh_askpass: Permission denied')
+        return subprocess.CompletedProcess(args[0], 0, '{"state":"success"}', '')
+    monkeypatch.setattr(common, 'run', run)
+    c = {'connection': {'environment': 'test'}}
+    assert jobs.remote(c, ['echo', 'x']) == {'state': 'success'}
+    assert len(calls) == 3
+
+
+def test_adapter_retries_transient_failure(monkeypatch):
+    calls = []
+    def capture(argv, **kwargs):
+        calls.append(argv)
+        if len(calls) < 2:
+            raise subprocess.CalledProcessError(1, argv, '', 'ssh_askpass: Permission denied')
+        return '{"data": {"ok": true}}'
+    monkeypatch.setattr(common, 'capture', capture)
+    c = {'connection': {'environment': 'test'}, 'runtime': {'venv_dir': '/venv'}}
+    assert jobs.adapter_call(c, ('__init__.py',), '', [], 30, 'unavailable') == {'ok': True}
+    assert len(calls) == 2

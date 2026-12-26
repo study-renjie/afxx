@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from afxx import bundle as workflow_bundle
 from afxx import common as workflow_common
@@ -309,39 +310,52 @@ with (p/'.submit.lock').open('a') as guard:
 
 
 def remote(c, argv, *, stdin=None, timeout=60):
-    try:
-        result = workflow_common.run(
-            [
-                "npussh",
-                c["connection"]["environment"],
-                shlex.join([str(a) for a in argv]),
-            ],
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            stdin=stdin, timeout=timeout,
-        )
-        if result.returncode:
-            if _auth_failure((result.stdout or "") + (result.stderr or "")):
-                raise workflow_common.WorkflowError(
-                    "AUTH_REQUIRED", "npussh 未登录或登录已过期；请执行 npussh login 后重试。")
-            raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
-        data = json.loads(result.stdout)
-        workflow_common.require(
-            isinstance(data, dict)
-            and data.get("state")
-            in {"not_found", "queued", "running", "success", "failed", "unknown"},
-            "invalid remote response",
-        )
-        return data
-    except workflow_common.WorkflowError:
-        raise
-    except (OSError, subprocess.SubprocessError, ValueError) as error:
-        raise workflow_common.WorkflowError(
-            "REMOTE_UNAVAILABLE",
-            "远端响应无法确认；使用相同 job_id 重试或查询原 job。",
-        ) from error
+    last_error = None
+    for attempt in range(3):
+        try:
+            if hasattr(stdin, "seek"):
+                stdin.seek(0)
+            result = workflow_common.run(
+                [
+                    "npussh",
+                    c["connection"]["environment"],
+                    shlex.join([str(a) for a in argv]),
+                ],
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                stdin=stdin, timeout=timeout,
+            )
+            if result.returncode:
+                detail = (result.stdout or "") + (result.stderr or "")
+                if _auth_failure(detail):
+                    if attempt == 0 and _interactive():
+                        _npussh_login()
+                        continue
+                    raise workflow_common.WorkflowError(
+                        "AUTH_REQUIRED", "npussh 未登录或登录已过期；请执行 npussh login 后重试。")
+                raise subprocess.CalledProcessError(
+                    result.returncode, result.args, result.stdout, result.stderr)
+            data = json.loads(result.stdout)
+            workflow_common.require(
+                isinstance(data, dict)
+                and data.get("state")
+                in {"not_found", "queued", "running", "success", "failed", "unknown"},
+                "invalid remote response",
+            )
+            return data
+        except workflow_common.WorkflowError:
+            raise
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(1)
+                continue
+    raise workflow_common.WorkflowError(
+        "REMOTE_UNAVAILABLE",
+        "远端响应无法确认；使用相同 job_id 重试或查询原 job。",
+    ) from last_error
 
 
 def query_job(c, job_id, action="status"):
@@ -659,20 +673,35 @@ def adapter_call(c, modules, bootstrap, arguments, timeout, unavailable):
     # over stdin; reconstruct adapter argv inside Python, never in a shell.
     loader = "import json,sys; p=json.load(sys.stdin); sys.argv=['-c',*p['arguments']]; exec(p['code'])"
     argv = [workflow_runtime.python(c), "-c", loader]
-    try:
-        with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as payload:
-            json.dump({"code": bootstrap, "arguments": [base64.b64encode(buffer.getvalue()).decode(), *arguments]}, payload)
-            payload.seek(0)
-            result = json.loads(workflow_common.capture(
-                ["npussh", c["connection"]["environment"], shlex.join(argv)],
-                stdin=payload, timeout=timeout, stderr=subprocess.PIPE))
-    except subprocess.CalledProcessError as error:
-        if _auth_failure((error.stdout or "") + (error.stderr or "")):
-            raise workflow_common.WorkflowError(
-                "AUTH_REQUIRED", "npussh 未登录或登录已过期；请执行 npussh login 后重试。") from error
-        raise workflow_common.WorkflowError("REMOTE_UNAVAILABLE", unavailable) from error
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        raise workflow_common.WorkflowError("REMOTE_UNAVAILABLE", unavailable) from error
+    last_error = None
+    for attempt in range(3):
+        try:
+            with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as payload:
+                json.dump({"code": bootstrap, "arguments": [base64.b64encode(buffer.getvalue()).decode(), *arguments]}, payload)
+                payload.seek(0)
+                result = json.loads(workflow_common.capture(
+                    ["npussh", c["connection"]["environment"], shlex.join(argv)],
+                    stdin=payload, timeout=timeout, stderr=subprocess.PIPE))
+            break
+        except subprocess.CalledProcessError as error:
+            detail = (error.stdout or "") + (error.stderr or "")
+            if _auth_failure(detail):
+                if attempt == 0 and _interactive():
+                    _npussh_login()
+                    continue
+                raise workflow_common.WorkflowError(
+                    "AUTH_REQUIRED", "npussh 未登录或登录已过期；请执行 npussh login 后重试。") from error
+            last_error = error
+            if attempt < 2:
+                time.sleep(1)
+                continue
+            raise workflow_common.WorkflowError("REMOTE_UNAVAILABLE", unavailable) from error
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(1)
+                continue
+            raise workflow_common.WorkflowError("REMOTE_UNAVAILABLE", unavailable) from error
     if result.get("error"):
         raise workflow_common.WorkflowError(result["error"]["code"], result["error"]["message"], result.get("data"))
     return result["data"]
