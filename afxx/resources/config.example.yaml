@@ -46,7 +46,7 @@ cann:
 tf_env:
   enabled: true
   root: null  # 默认 <afxx_root>/envs/tf
-  python: null  # Python 3.7.5~3.7.11 解释器；留空尝试 python3.7 或 conda 创建
+  python: null  # Python 3.7.5~3.7.13 解释器；留空尝试 python3.7 或 conda 创建
   plugin_whl: null  # 必填（已有 TF Adapter 可留空）：匹配 CANN 版本的 npu_bridge wheel 路径
   tensorflow_whl: null  # aarch64 必填；x86_64 可留空，从 pip 安装 tensorflow-cpu==1.15
   index_url: null  # 可选 HTTPS pip 镜像
