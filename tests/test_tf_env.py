@@ -189,3 +189,11 @@ def test_tf_installer_fresh_venv_with_upgrade_installs_dependencies():
     assert 'if [[ "$REINSTALL" == "1" ]]; then' in script
     assert '--force-reinstall --no-deps "tensorflow-cpu==1.15"' in script
     assert 'run "$VENV_PY" -m pip install "${PIP_ARGS[@]}" "tensorflow-cpu==1.15" "protobuf<3.21"' in script
+
+
+def test_tf_installer_bootstraps_python37_when_missing():
+    script = Path('afxx/resources/install_tf115_env.sh').read_text()
+    assert 'Miniconda3-py37_4.12.0-Linux-${ARCH}.sh' in script
+    assert 'mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda' in script
+    assert 'repo.anaconda.com/miniconda' in script
+    assert 'bash "$installer" -b -p "$ROOT/python"' in script

@@ -121,7 +121,22 @@ if [[ -z "$PYTHON_BIN" ]]; then
       run conda create -y -p "$ROOT/python" python=3.7.11 pip
     fi
   else
-    die "Python 3.7 not found. Install Python 3.7.5~3.7.11 and pass --python PATH, or make conda available."
+    log "python3.7/conda not found; installing Miniconda Python 3.7.11 into $ROOT/python"
+    MINICONDA_PY="$ROOT/python/bin/python"
+    if [[ ! -x "$MINICONDA_PY" ]]; then
+      installer="$ROOT/.miniconda3-py37.sh"
+      primary="${TF_PYTHON_INSTALLER_URL:-https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-py37_4.12.0-Linux-${ARCH}.sh}"
+      fallback="https://repo.anaconda.com/miniconda/Miniconda3-py37_4.12.0-Linux-${ARCH}.sh"
+      if ! run curl --fail --location --show-error --proto '=https' --proto-redir '=https' \
+          --connect-timeout 30 --max-time 900 --retry 2 --output "$installer" "$primary"; then
+        log "primary Miniconda mirror failed; retrying official source"
+        run curl --fail --location --show-error --proto '=https' --proto-redir '=https' \
+          --connect-timeout 30 --max-time 900 --retry 2 --output "$installer" "$fallback"
+      fi
+      run bash "$installer" -b -p "$ROOT/python"
+      rm -f "$installer"
+    fi
+    PYTHON_BIN="$MINICONDA_PY"
   fi
 fi
 if [[ "$DRY_RUN" == "1" && ! -x "$PYTHON_BIN" ]]; then

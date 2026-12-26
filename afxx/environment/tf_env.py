@@ -54,6 +54,22 @@ def _find_plugin_wheel(settings):
     return str(max(candidates, key=lambda path: path.stat().st_mtime)) if candidates else None
 
 
+def _find_tensorflow_wheel(settings):
+    if settings.get("tensorflow_whl") or platform.machine() != "aarch64":
+        return settings.get("tensorflow_whl")
+    workspace = Path(settings["root"]).parent.parent
+    if not workspace.is_dir():
+        return None
+    candidates = []
+    skip = {"venv", ".git", "node_modules", "Ascend", "python", "hdf5", "__pycache__"}
+    for directory, dirnames, filenames in os.walk(workspace):
+        dirnames[:] = [name for name in dirnames if name not in skip]
+        for name in filenames:
+            if name.startswith("tensorflow-1.15") and name.endswith(".whl"):
+                candidates.append(Path(directory) / name)
+    return str(max(candidates, key=lambda path: path.stat().st_mtime)) if candidates else None
+
+
 def install(c, job, *, upgrade=False):
     settings = c.get("tf_env")
     if not settings or not settings["enabled"]:
@@ -62,6 +78,9 @@ def install(c, job, *, upgrade=False):
     plugin_whl = _find_plugin_wheel(settings)
     if plugin_whl:
         settings["plugin_whl"] = plugin_whl
+    tensorflow_whl = _find_tensorflow_wheel(settings)
+    if tensorflow_whl:
+        settings["tensorflow_whl"] = tensorflow_whl
     script = Path(__file__).resolve().parents[1] / "resources" / "install_tf115_env.sh"
     workflow_common.require(script.is_file(), "TF installer is missing from afxx runtime")
     root = Path(settings["root"])
