@@ -26,6 +26,8 @@ from afxx.environment import runtime as workflow_runtime
 
 class AgentParser(argparse.ArgumentParser):
     def error(self, message):
+        if message == "argument --torch: expected one argument":
+            message = "--torch 必须带版本号，例如 --torch 2.10.0+cpu；变更 torch 版本时还需同时指定 --torch-npu"
         raise workflow_common.WorkflowError("INVALID_ARGUMENT", message)
 
 

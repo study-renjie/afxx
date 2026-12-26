@@ -308,7 +308,10 @@ def test_cli_update_torch_requires_exact_value(env_cfg, monkeypatch, capsys, arg
     monkeypatch.setattr(jobs, 'submit', lambda *args: pytest.fail('must not submit'))
     monkeypatch.setattr(sys, 'argv', ['afxx', 'env', 'update', *arguments])
     assert cli.cli() == 2
-    assert json.loads(capsys.readouterr().out)['error']['code'] == 'INVALID_ARGUMENT'
+    error = json.loads(capsys.readouterr().out)['error']
+    assert error['code'] == 'INVALID_ARGUMENT'
+    if arguments == ['--torch']:
+        assert '必须带版本号' in error['message']
 
 
 @pytest.mark.parametrize('action', ['init', 'update'])
