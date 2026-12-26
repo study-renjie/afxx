@@ -139,6 +139,7 @@ if [[ -z "$PYTHON_BIN" ]]; then
       rm -f "$installer"
     fi
     PYTHON_BIN="$MINICONDA_PY"
+    export PATH="$ROOT/python/bin:$PATH"
   fi
 fi
 if [[ "$DRY_RUN" == "1" && ! -x "$PYTHON_BIN" ]]; then
