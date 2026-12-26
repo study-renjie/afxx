@@ -121,9 +121,11 @@ if [[ -z "$PYTHON_BIN" ]]; then
       run conda create -y -p "$ROOT/python" python=3.7.11 pip
     fi
   else
-    log "python3.7/conda not found; installing Miniconda Python 3.7 (3.7.13) into $ROOT/python"
     MINICONDA_PY="$ROOT/python/bin/python"
-    if [[ ! -x "$MINICONDA_PY" ]]; then
+    if [[ -x "$MINICONDA_PY" ]]; then
+      log "using existing Python 3.7 at $MINICONDA_PY"
+    else
+      log "python3.7/conda not found; installing Miniconda Python 3.7 (3.7.13) into $ROOT/python"
       installer="$ROOT/.miniconda3-py37.sh"
       primary="${TF_PYTHON_INSTALLER_URL:-https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-py37_4.12.0-Linux-${ARCH}.sh}"
       fallback="https://repo.anaconda.com/miniconda/Miniconda3-py37_4.12.0-Linux-${ARCH}.sh"
@@ -156,6 +158,12 @@ fi
 VENV="$ROOT/venv"
 if [[ "$FORCE" == "1" && "$DRY_RUN" != "1" ]]; then
   rm -rf "$VENV" "$TFPLUGIN_DIR"
+fi
+if [[ -L "$VENV" && ! -x "$VENV/bin/python" ]]; then
+  log "removing stale venv symlink: $VENV"
+  if [[ "$DRY_RUN" != "1" ]]; then
+    rm -f "$VENV"
+  fi
 fi
 FRESH_VENV=0
 if [[ ! -x "$VENV/bin/python" ]]; then
