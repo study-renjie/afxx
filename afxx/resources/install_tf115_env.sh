@@ -26,7 +26,7 @@ Install TensorFlow 1.15 + TF Adapter (npu_bridge) into an isolated afxx profile.
 Options:
   --root DIR                  Target profile directory. Default:
                               ${AFXX_ROOT:-$HOME/afxx-workspace}/envs/tf
-  --python PATH               Python 3.7.5~3.7.11 interpreter. If omitted,
+  --python PATH               Python 3.7.5~3.7.13 interpreter. If omitted,
                               tries python3.7, then creates a conda prefix
                               <root>/python with python=3.7.11 (if conda exists).
   --tensorflow-whl PATH       Prebuilt tensorflow-1.15.0-*.whl. Required for
@@ -110,7 +110,7 @@ fi
 
 mkdir -p "$ROOT"
 
-# --- Python 3.7.5~3.7.11 -----------------------------------------------------
+# --- Python 3.7.5~3.7.13 -----------------------------------------------------
 if [[ -z "$PYTHON_BIN" ]]; then
   if command -v python3.7 >/dev/null 2>&1; then
     PYTHON_BIN="$(command -v python3.7)"
@@ -121,7 +121,7 @@ if [[ -z "$PYTHON_BIN" ]]; then
       run conda create -y -p "$ROOT/python" python=3.7.11 pip
     fi
   else
-    log "python3.7/conda not found; installing Miniconda Python 3.7.11 into $ROOT/python"
+    log "python3.7/conda not found; installing Miniconda Python 3.7 (3.7.13) into $ROOT/python"
     MINICONDA_PY="$ROOT/python/bin/python"
     if [[ ! -x "$MINICONDA_PY" ]]; then
       installer="$ROOT/.miniconda3-py37.sh"
@@ -148,7 +148,7 @@ else
 import sys
 v = sys.version_info
 print(f"[tf115] Python {sys.version.split()[0]}")
-assert (v.major, v.minor) == (3, 7) and 5 <= v.micro <= 11, "TensorFlow 1.15 requires Python 3.7.5~3.7.11"
+assert (v.major, v.minor) == (3, 7) and 5 <= v.micro <= 13, "TensorFlow 1.15 requires Python 3.7.5~3.7.13"
 PY
 fi
 

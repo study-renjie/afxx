@@ -34,40 +34,45 @@ def update_settings(c):
     }
 
 
+def _find_wheel(settings, prefix):
+    arch = platform.machine()
+    workspace = Path(settings["root"]).parent.parent
+    roots = [workspace, Path.home()]
+    candidates = []
+    skip = {"venv", ".git", "node_modules", "Ascend", "python", "hdf5", "__pycache__",
+            ".cache", ".local", ".npm", ".npm-global", ".config"}
+    seen = set()
+    for root in roots:
+        root = root.resolve()
+        if root in seen or not root.is_dir():
+            continue
+        seen.add(root)
+        for directory, dirnames, filenames in os.walk(root):
+            depth = len(Path(directory).relative_to(root).parts)
+            if depth >= 6:
+                dirnames[:] = []
+            else:
+                dirnames[:] = [name for name in dirnames if name not in skip]
+            for name in filenames:
+                if (name.startswith(prefix) and name.endswith(".whl")
+                        and arch in name):
+                    candidates.append(Path(directory) / name)
+    return str(max(candidates, key=lambda path: path.stat().st_mtime)) if candidates else None
+
+
 def _find_plugin_wheel(settings):
     if settings.get("plugin_whl"):
         return settings["plugin_whl"]
     plugin_dir = Path(settings["plugin_dir"])
     if (plugin_dir / "npu_bridge").is_dir():
         return None
-    arch = platform.machine()
-    workspace = Path(settings["root"]).parent.parent
-    if not workspace.is_dir():
-        return None
-    candidates = []
-    skip = {"venv", ".git", "node_modules", "Ascend", "python", "hdf5", "__pycache__"}
-    for directory, dirnames, filenames in os.walk(workspace):
-        dirnames[:] = [name for name in dirnames if name not in skip]
-        for name in filenames:
-            if name.startswith("npu_bridge-") and name.endswith("_" + arch + ".whl"):
-                candidates.append(Path(directory) / name)
-    return str(max(candidates, key=lambda path: path.stat().st_mtime)) if candidates else None
+    return _find_wheel(settings, "npu_bridge-")
 
 
 def _find_tensorflow_wheel(settings):
     if settings.get("tensorflow_whl") or platform.machine() != "aarch64":
         return settings.get("tensorflow_whl")
-    workspace = Path(settings["root"]).parent.parent
-    if not workspace.is_dir():
-        return None
-    candidates = []
-    skip = {"venv", ".git", "node_modules", "Ascend", "python", "hdf5", "__pycache__"}
-    for directory, dirnames, filenames in os.walk(workspace):
-        dirnames[:] = [name for name in dirnames if name not in skip]
-        for name in filenames:
-            if name.startswith("tensorflow-1.15") and name.endswith(".whl"):
-                candidates.append(Path(directory) / name)
-    return str(max(candidates, key=lambda path: path.stat().st_mtime)) if candidates else None
+    return _find_wheel(settings, "tensorflow-1.15")
 
 
 def install(c, job, *, upgrade=False):

@@ -4,13 +4,13 @@
 
 更新已有 TF 环境使用 `afxx env update --tf`（可与其他组件一起执行），会按 `tf_env` 配置重新安装 TensorFlow wheel 和 `npu_bridge` 插件，并刷新 `<root>/env.json`；需要保留旧环境时可先手动备份 `<root>`。
 
-TensorFlow 1.15 需要 Python 3.7.5~3.7.11，且依赖 `tensorflow-cpu==1.15` 和匹配 CANN 版本的 TF Adapter（`npu_bridge`），与当前 Inductor 环境的 Python 3.11 + torch/torch_npu 不兼容。使用 `scripts/install_tf115_env.sh` 在独立的 `tf` profile 目录中安装，不修改现有 Inductor 环境。
+TensorFlow 1.15 需要 Python 3.7.5~3.7.13，且依赖 `tensorflow-cpu==1.15` 和匹配 CANN 版本的 TF Adapter（`npu_bridge`），与当前 Inductor 环境的 Python 3.11 + torch/torch_npu 不兼容。使用 `scripts/install_tf115_env.sh` 在独立的 `tf` profile 目录中安装，不修改现有 Inductor 环境。
 
 ## 安装
 
 ### x86_64 NPU 机器
 
-1. 准备 Python 3.7.5~3.7.11；未提供 `--python` 时脚本会优先使用 `python3.7`，其次用已有 conda 创建 `<root>/python`（`python=3.7.11`）；两者都没有时自动下载 Miniconda3-py37 4.12.0（清华源优先、官方源兜底）安装到 `<root>/python`。
+1. 准备 Python 3.7.5~3.7.13；未提供 `--python` 时脚本会优先使用 `python3.7`，其次用已有 conda 创建 `<root>/python`（`python=3.7.11`）；两者都没有时自动下载 Miniconda3-py37 4.12.0（清华源优先、官方源兜底）安装到 `<root>/python`。
 2. 从 [gitcode tensorflow tags](https://gitcode.com/cann/tensorflow/tags) 选择与 CANN 版本匹配的 tag（命名规则 `tfa_${tag版本}_${TF Adapter软件版本}`），获取 `npu_bridge-1.15.0-py3-none-manylinux2014_x86_64.whl`。
 3. 执行：
 

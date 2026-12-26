@@ -197,3 +197,8 @@ def test_tf_installer_bootstraps_python37_when_missing():
     assert 'mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda' in script
     assert 'repo.anaconda.com/miniconda' in script
     assert 'bash "$installer" -b -p "$ROOT/python"' in script
+
+
+def test_tf_installer_accepts_conda_python_37_13():
+    script = Path('afxx/resources/install_tf115_env.sh').read_text()
+    assert '5 <= v.micro <= 13' in script
