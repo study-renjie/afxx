@@ -180,3 +180,12 @@ def test_tf_installer_discovers_workspace_plugin_wheel(tmp_path, monkeypatch, cf
     tf_env.install(cfg, tmp_path)
     command = calls[0]
     assert command[command.index('--plugin-whl') + 1] == str(wheel)
+
+
+def test_tf_installer_fresh_venv_with_upgrade_installs_dependencies():
+    script = Path('afxx/resources/install_tf115_env.sh').read_text()
+    assert 'FRESH_VENV=0' in script
+    assert 'REINSTALL=0' in script
+    assert 'if [[ "$REINSTALL" == "1" ]]; then' in script
+    assert '--force-reinstall --no-deps "tensorflow-cpu==1.15"' in script
+    assert 'run "$VENV_PY" -m pip install "${PIP_ARGS[@]}" "tensorflow-cpu==1.15" "protobuf<3.21"' in script
