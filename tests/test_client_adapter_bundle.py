@@ -31,7 +31,7 @@ assert env['ADAPTER_VENV_READY'] == 'yes'
 print(json.dumps({'data': {'environment_ready': True}}))
 """
 
-    def remote_capture(argv, *, stdin, timeout):
+    def remote_capture(argv, *, stdin, timeout, **kwargs):
         assert argv[:2] == ["npussh", "test"]
         payload = json.load(stdin)
         bundle = tmp_path / "adapter"
